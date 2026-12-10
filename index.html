@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>NANDle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eef1f5; --surface:#ffffff; --surface2:#f6f8fa; --ink:#0f1722; --muted:#5b6b7f; --faint:#8494a7;
+    --line:#d3dce6; --line2:#e3eaf1;
+    --gold:#c77400; --gold-bg:#fff3d6; --gold-ink:#7a3d00;
+    --cyan:#087a99; --cyan-bg:#e0f6fb;
+    --green:#067647; --green-bg:#dcfae6; --green-bright:#12b76a;
+    --red:#b42318; --red-bg:#fee4e2;
+    --amber:#b54708; --amber-bg:#ffead5;
+    --chip:#eef2f6;
+    --shadow:0 1px 2px rgba(16,24,40,.06),0 8px 24px -12px rgba(16,24,40,.18);
+    --radius:16px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0a0e13; --surface:#121922; --surface2:#0f151d; --ink:#e8eef5; --muted:#93a3b5; --faint:#6b7d90;
+      --line:#263242; --line2:#1d2836;
+      --gold:#f2b33d; --gold-bg:#2b2110; --gold-ink:#ffd98a;
+      --cyan:#3fd2f2; --cyan-bg:#0d2a33;
+      --green:#32d583; --green-bg:#0d2b1d; --green-bright:#32d583;
+      --red:#f97066; --red-bg:#331512;
+      --amber:#fdb022; --amber-bg:#2e2108;
+      --chip:#1a2431;
+      --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -12px rgba(0,0,0,.6);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Archivo",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+  button,select{font:inherit}
+  button,[role="button"],select,summary{min-height:44px}
+  .mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+  .wrap{max-width:1060px;margin:0 auto;padding:18px 16px 48px}
+
+  /* ---------- Top bar ---------- */
+  .topbar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+  .puzzle-meta{min-width:0}
+  .puzzle-no{font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);margin:0 0 4px}
+  .puzzle-title{font-size:clamp(26px,5vw,38px);line-height:1.02;font-weight:900;letter-spacing:-.02em;margin:0}
+  .puzzle-date{color:var(--muted);font-size:14px;margin:6px 0 0;font-weight:500}
+  .countdown{text-align:right}
+  .countdown .label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-weight:700}
+  .countdown .time{font-family:"IBM Plex Mono",monospace;font-size:26px;font-weight:700;letter-spacing:.02em;line-height:1.1}
+  .countdown .sub{font-size:12px;color:var(--muted)}
+
+  /* ---------- Stat strip ---------- */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow)}
+  .stat .v{font-family:"IBM Plex Mono",monospace;font-size:22px;font-weight:700;line-height:1}
+  .stat .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:700;margin-top:6px}
+  .stat .v .unit{font-size:13px;color:var(--muted)}
+  @media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+  /* ---------- Day strip ---------- */
+  .daystrip{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}
+  .daystrip::-webkit-scrollbar{display:none}
+  .daychip{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:9px 14px;cursor:pointer;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:7px;min-height:40px}
+  .daychip .dot{width:8px;height:8px;border-radius:50%;background:var(--line);flex:0 0 auto}
+  .daychip.solved .dot{background:var(--green-bright)}
+  .daychip.active{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+  .daychip.active .dot{background:var(--gold)}
+  .daychip:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+
+  /* ---------- Layout ---------- */
+  .layout{display:grid;grid-template-columns:380px 1fr;gap:16px;align-items:start}
+  @media(max-width:860px){.layout{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
+  .card + .card{margin-top:16px}
+  .card h2{font-size:13px;letter-spacing:.11em;text-transform:uppercase;margin:0 0 4px;color:var(--muted);font-weight:800}
+  .card .hintline{font-size:13px;color:var(--muted);margin:0 0 12px;line-height:1.45}
+
+  .target-name{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:2px}
+  .target-name .fn{font-size:24px;font-weight:900;letter-spacing:-.01em}
+  .badge{font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:700;padding:5px 9px;border-radius:999px;background:var(--gold-bg);color:var(--gold-ink);white-space:nowrap}
+  .badge.diff{background:var(--cyan-bg);color:var(--cyan)}
+
+  /* Truth table */
+  table.tt{width:100%;border-collapse:collapse;font-family:"IBM Plex Mono",monospace;font-size:15px}
+  table.tt th,table.tt td{text-align:center;padding:9px 4px;border-bottom:1px solid var(--line2)}
+  table.tt th{font-size:12px;letter-spacing:.06em;color:var(--faint);font-weight:700}
+  table.tt th.ycol,table.tt td.ycol{font-weight:700}
+  table.tt td.ycol{color:var(--gold-ink)}
+  @media (prefers-color-scheme: dark){table.tt td.ycol{color:var(--gold)}}
+  table.tt td.result{font-weight:700}
+  table.tt td.result.pass{color:var(--green)}
+  table.tt td.result.fail{color:var(--red)}
+  table.tt tr:last-child td{border-bottom:none}
+  table.tt tr.rowflash td{background:var(--surface2)}
+
+  /* NAND reference */
+  .nandref{display:flex;gap:14px;align-items:center}
+  .nandref svg{flex:0 0 auto}
+  .nandref p{margin:0;font-size:13.5px;line-height:1.5;color:var(--muted)}
+  .nandref p strong{color:var(--ink)}
+
+  /* Attempts */
+  .attempt-grid{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+  .attempt-row{display:flex;align-items:center;gap:8px}
+  .attempt-row .n{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--faint);width:18px;font-weight:700}
+  .sq{width:30px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:700;border:1px solid var(--line);background:var(--surface2);color:var(--muted)}
+  .sq.pass{background:var(--green-bg);border-color:transparent;color:var(--green)}
+  .sq.fail{background:var(--red-bg);border-color:transparent;color:var(--red)}
+  .empty-note{font-size:13.5px;color:var(--muted);line-height:1.5;margin:4px 0 0}
+
+  /* Builder */
+  .builder-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+  .gate-count{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--muted);font-weight:600}
+  .gate-count b{color:var(--ink)}
+  .vector-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 4px}
+  .vector-row .vlabel{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin-right:2px}
+  .vbtn{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:10px;padding:8px 12px;font-family:"IBM Plex Mono",monospace;font-weight:700;font-size:13px;cursor:pointer;min-height:40px}
+  .vbtn.active{background:var(--cyan-bg);border-color:var(--cyan);color:var(--cyan)}
+
+  .gates{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+  .gate{display:grid;grid-template-columns:52px 1fr 1fr 44px;gap:8px;align-items:center;background:var(--surface2);border:1px solid var(--line2);border-radius:14px;padding:10px}
+  @media(max-width:520px){.gate{grid-template-columns:44px 1fr 1fr 38px;padding:8px}}
+  .gate .glabel{display:flex;flex-direction:column;align-items:center;gap:2px}
+  .gate .glabel .gname{font-family:"IBM Plex Mono",monospace;font-weight:700;font-size:15px}
+  .gate .glabel .gsym{color:var(--faint)}
+  .gate label{display:block}
+  .gate label span{display:block;font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin-bottom:4px}
+  select.src{width:100%;appearance:none;-webkit-appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:10px 30px 10px 12px;font-family:"IBM Plex Mono",monospace;font-weight:700;font-size:15px;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23888' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+  .gate .outval{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:"IBM Plex Mono",monospace;font-weight:700;font-size:16px;border:2px solid var(--line);background:var(--surface);color:var(--muted);justify-self:center}
+  .gate .outval.on{background:var(--gold-bg);border-color:var(--gold);color:var(--gold-ink)}
+  @media (prefers-color-scheme: dark){.gate .outval.on{color:var(--gold)}}
+
+  .output-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+  .output-row .olabel{font-weight:800;font-size:14px}
+  .output-row select{flex:1;min-width:150px}
+  .output-row .yval{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--muted)}
+  .output-row .yval b{color:var(--ink);font-size:15px}
+
+  .gate-tools{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 16px;font-weight:800;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px}
+  .btn:hover{border-color:var(--faint)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);flex:1;min-width:170px;font-size:15px}
+  .btn.gold{background:var(--gold);border-color:var(--gold);color:#fff;flex:1;min-width:170px;font-size:15px}
+  @media (prefers-color-scheme: dark){.btn.gold{color:#1a1200}}
+  .btn.small{min-height:40px;padding:8px 13px;font-size:13px}
+  .actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+
+  .feedback{margin-top:14px;border-radius:12px;padding:13px 15px;font-size:14.5px;line-height:1.5;display:none}
+  .feedback.show{display:block}
+  .feedback.bad{background:var(--red-bg);color:var(--red)}
+  .feedback.good{background:var(--green-bg);color:var(--green)}
+  .feedback.neutral{background:var(--amber-bg);color:var(--amber)}
+  .feedback strong{font-weight:900}
+
+  /* Win panel */
+  .win{display:none;margin-top:16px;border:1px solid var(--green);background:var(--green-bg);border-radius:var(--radius);padding:20px;text-align:center}
+  .win.show{display:block}
+  .win .big{font-size:26px;font-weight:900;letter-spacing:-.01em;margin:0 0 6px;color:var(--green)}
+  .win p{margin:0 0 14px;color:var(--ink);font-size:14.5px;line-height:1.55}
+  .win .sharegrid{font-family:"IBM Plex Mono",monospace;font-size:19px;line-height:1.35;letter-spacing:2px;margin:0 0 16px;white-space:pre}
+  @media (prefers-reduced-motion: no-preference){
+    .win.show{animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+    @keyframes pop{from{transform:scale(.96);opacity:0}to{transform:scale(1);opacity:1}}
+  }
+
+  /* How to play */
+  details.how{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-top:16px;padding:4px 18px}
+  details.how summary{cursor:pointer;font-weight:800;font-size:15px;padding:14px 0;list-style:none;display:flex;justify-content:space-between;align-items:center}
+  details.how summary::-webkit-details-marker{display:none}
+  details.how summary::after{content:"+";font-family:"IBM Plex Mono",monospace;font-size:20px;color:var(--muted)}
+  details.how[open ] summary::after{content:"–"}
+  details.how .body{padding:0 0 18px;font-size:14.5px;line-height:1.65;color:var(--muted)}
+  details.how .body strong{color:var(--ink)}
+  details.how ol{margin:8px 0;padding-left:20px}
+  details.how li{margin:5px 0}
+  .toast{position:fixed;left:50%;bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 18px);transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-weight:800;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:50;box-shadow:var(--shadow);max-width:92vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  footer{margin-top:22px;text-align:center;color:var(--faint);font-size:12.5px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <div class="puzzle-meta">
+      <p class="puzzle-no" id="puzzleNo">NANDle #—</p>
+      <h1 class="puzzle-title" id="puzzleTitle">Today's Circuit</h1>
+      <p class="puzzle-date" id="puzzleDate">—</p>
+    </div>
+    <div class="countdown" aria-label="Time until next puzzle">
+      <div class="label">Next puzzle in</div>
+      <div class="time mono" id="countdown">--:--:--</div>
+      <div class="sub">New circuit at midnight</div>
+    </div>
+  </div>
+
+  <div class="daystrip" id="daystrip" role="tablist" aria-label="Choose a day"></div>
+
+  <div class="stats">
+    <div class="stat"><div class="v" id="statAttempts">0<span class="unit"> / 6</span></div><div class="k">Attempts</div></div>
+    <div class="stat"><div class="v" id="statStreak">0</div><div class="k">Day streak</div></div>
+    <div class="stat"><div class="v" id="statTime">0:00</div><div class="k">Time on puzzle</div></div>
+    <div class="stat"><div class="v" id="statSolved">0<span class="unit"> / 7</span></div><div class="k">Solved this week</div></div>
+  </div>
+
+  <div class="layout">
+    <div>
+      <section class="card" aria-labelledby="targetH">
+        <div class="target-name">
+          <span class="fn" id="targetFn">—</span>
+          <span class="badge diff" id="targetDiff">—</span>
+        </div>
+        <h2 id="targetH">Target — make Y match every row</h2>
+        <p class="hintline" id="targetDesc">—</p>
+        <table class="tt" aria-label="Target truth table">
+          <thead><tr id="ttHead"></tr></thead>
+          <tbody id="ttBody"></tbody>
+        </table>
+      </section>
+
+      <section class="card" aria-labelledby="attH">
+        <h2 id="attH">Your tests</h2>
+        <p class="hintline">Each test checks every row. Green = your Y matched, red = it didn't. Solve it in 6 tests or fewer for a clean grid.</p>
+        <div class="attempt-grid" id="attemptGrid"></div>
+        <p class="empty-note" id="attemptEmpty">No tests yet — wire up your circuit, then hit <strong>Test Circuit</strong>.</p>
+      </section>
+
+      <section class="card" aria-label="What a NAND gate does">
+        <h2>The only gate you get</h2>
+        <div class="nandref">
+          <svg width="86" height="58" viewBox="0 0 86 58" aria-hidden="true">
+            <path d="M28 6 H44 a23 23 0 0 1 0 46 H28 Z" fill="none" stroke="var(--gold)" stroke-width="3"/>
+            <circle cx="72" cy="29" r="5" fill="none" stroke="var(--gold)" stroke-width="3"/>
+            <line x1="4" y1="18" x2="28" y2="18" stroke="var(--muted)" stroke-width="2.5"/>
+            <line x1="4" y1="40" x2="28" y2="40" stroke="var(--muted)" stroke-width="2.5"/>
+            <line x1="77" y1="29" x2="85" y2="29" stroke="var(--muted)" stroke-width="2.5"/>
+            <text x="33" y="34" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="700" fill="var(--ink)">NAND</text>
+          </svg>
+          <p><strong>NAND = NOT AND.</strong> Output is <strong>0</strong> only when both inputs are 1 — otherwise it's 1. Feed a gate its own signal twice (A, A) and it becomes a NOT. Every circuit in this game is built from this one gate.</p>
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <section class="card" aria-labelledby="builderH">
+        <div class="builder-head">
+          <div>
+            <h2 id="builderH" style="margin-bottom:2px">Circuit builder</h2>
+            <div class="gate-count" id="gateCount">—</div>
+          </div>
+          <span class="badge" id="parBadge">Par —</span>
+        </div>
+
+        <div class="vector-row" id="vectorRow">
+          <span class="vlabel">Preview inputs</span>
+        </div>
+        <p class="hintline" style="margin:0">The lit circle on each gate shows what it outputs for the preview inputs, so you can trace a signal before testing.</p>
+
+        <div class="gates" id="gates"></div>
+
+        <div class="gate-tools">
+          <button class="btn small" id="addGateBtn" type="button">+ Add NAND gate</button>
+          <button class="btn small" id="removeGateBtn" type="button">− Remove last gate</button>
+          <button class="btn small" id="resetBtn" type="button">Reset wiring</button>
+        </div>
+
+        <div class="output-row">
+          <span class="olabel">Output Y =</span>
+          <select class="src" id="outputSel" aria-label="Choose what drives output Y"></select>
+          <span class="yval" id="yPreview">for preview inputs, Y = <b>–</b></span>
+        </div>
+
+        <div class="feedback" id="feedback" role="status"></div>
+
+        <div class="actions">
+          <button class="btn primary" id="testBtn" type="button">▶ Test Circuit</button>
+          <button class="btn" id="hintBtn" type="button">Hint</button>
+          <button class="btn" id="practiceBtn" type="button">Practice: random puzzle</button>
+        </div>
+
+        <div class="win" id="winPanel">
+          <p class="big" id="winTitle">Circuit solved ⚡</p>
+          <p id="winText">—</p>
+          <p class="sharegrid" id="winGrid" aria-hidden="true"></p>
+          <div class="actions" style="justify-content:center;margin-top:0">
+            <button class="btn gold" id="shareBtn" type="button" style="flex:0 1 auto">Copy result for X</button>
+            <button class="btn" id="nextDayBtn" type="button">Play yesterday's puzzle</button>
+          </div>
+        </div>
+      </section>
+
+      <details class="how">
+        <summary>How to play</summary>
+        <div class="body">
+          <ol>
+            <li><strong>Read the target.</strong> The truth table shows what Y must be for every combination of inputs. Everyone gets the same puzzle on the same day.</li>
+            <li><strong>Wire NAND gates.</strong> Each gate takes two inputs — pick a signal (A, B, C), a constant 0 or 1, or the output of any earlier gate. A gate can only use gates above it, so signals always flow downward.</li>
+            <li><strong>Choose your output.</strong> Set Y to whichever gate (or signal) you think reproduces the table.</li>
+            <li><strong>Test.</strong> Each test scores every row at once. You have 6 tests for a clean share grid — keep tweaking and re-test if you run past them, solving still counts.</li>
+            <li><strong>Beat par.</strong> Par is the fewest NANDs the circuit is known to need. Match it for a perfect build.</li>
+          </ol>
+          <p><strong>Useful tricks:</strong> NAND(A, A) = NOT A · NAND then NOT = AND · NOT both inputs, then NAND = OR. XOR takes 4 — see if you can find why.</p>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <footer>One puzzle a day, forged from a single gate. Come back at midnight for the next circuit.</footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============ Puzzle library ============
+     fn(a,b,c) returns target Y. par = fewest NANDs known.
+     budget = max gates the builder allows. */
+  var PUZZLES = [
+    { fnName:"NOT A", inputs:["A"], desc:"Flip A. One gate, wired the right way, inverts any signal.", par:1, budget:3, diff:"Warm-up",
+      fn:function(a){ return a?0:1; }, hint:"Feed the gate the same signal twice: NAND(A, A) is NOT A." },
+    { fnName:"NAND", inputs:["A","B"], desc:"The gate itself, as a target. If you can build this, you understand the whole game.", par:1, budget:3, diff:"Warm-up",
+      fn:function(a,b){ return (a&&b)?0:1; }, hint:"One gate, inputs A and B. That's it — this one is free." },
+    { fnName:"AND", inputs:["A","B"], desc:"Y is 1 only when both A and B are 1. NAND is so close — it just needs flipping.", par:2, budget:4, diff:"Easy",
+      fn:function(a,b){ return (a&&b)?1:0; }, hint:"AND is a NAND with its output inverted. Invert a gate's output by feeding it into both inputs of the next gate." },
+    { fnName:"IMPLY  A → B", inputs:["A","B"], desc:"False only when A is 1 and B is 0 — the logic of a promise: if A, then B.", par:2, budget:4, diff:"Easy",
+      fn:function(a,b){ return (!a||b)?1:0; }, hint:"A → B is the same as NAND(A, NOT B). Build NOT B first, then NAND it with A." },
+    { fnName:"A · B̄", inputs:["A","B"], desc:"A, but only when B stays quiet. One input gets inverted before they meet.", par:3, budget:5, diff:"Easy",
+      fn:function(a,b){ return (a&&!b)?1:0; }, hint:"Invert B, NAND that with A, then invert the result to get an AND." },
+    { fnName:"OR", inputs:["A","B"], desc:"Y is 1 when either input is 1. De Morgan's law does the heavy lifting here.", par:3, budget:5, diff:"Medium",
+      fn:function(a,b){ return (a||b)?1:0; }, hint:"OR = NAND(NOT A, NOT B). Invert both inputs first, then NAND them together." },
+    { fnName:"NOR", inputs:["A","B"], desc:"Y is 1 only when both inputs are 0. Build an OR, then turn it upside down.", par:4, budget:6, diff:"Medium",
+      fn:function(a,b){ return (!a&&!b)?1:0; }, hint:"NOR is NOT OR. An OR takes 3 gates — one more inversion finishes it." },
+    { fnName:"XOR", inputs:["A","B"], desc:"Y is 1 when the inputs disagree. The classic 4-NAND build — the heart of every adder.", par:4, budget:6, diff:"Medium",
+      fn:function(a,b){ return (a!==b)?1:0; }, hint:"Start with G1 = NAND(A, B). Then NAND A with G1, NAND B with G1, and NAND those two results together." },
+    { fnName:"XNOR", inputs:["A","B"], desc:"Y is 1 when the inputs agree — an equality checker. XOR's mirror image.", par:5, budget:7, diff:"Hard",
+      fn:function(a,b){ return (a===b)?1:0; }, hint:"Build XOR in 4 gates, then invert its output with a fifth." },
+    { fnName:"AND of 3", inputs:["A","B","C"], desc:"All three inputs must be 1. Chain the two-input build and keep going.", par:4, budget:6, diff:"Medium",
+      fn:function(a,b,c){ return (a&&b&&c)?1:0; }, hint:"AND(A, B) takes 2 gates. Then AND that result with C for 2 more." },
+    { fnName:"OR of 3", inputs:["A","B","C"], desc:"Any one of three inputs lights Y. Invert everything and let De Morgan do the rest.", par:6, budget:8, diff:"Hard",
+      fn:function(a,b,c){ return (a||b||c)?1:0; }, hint:"Invert all three inputs (3 gates). Then NAND two of them, feed that result into both inputs of the next gate, and NAND what you get with the third inverted input." },
+    { fnName:"MAJORITY", inputs:["A","B","C"], desc:"Y follows the vote: 1 when at least two of the three inputs are 1. How voting circuits are born.", par:6, budget:9, diff:"Hard",
+      fn:function(a,b,c){ return ((a+b+c)>=2)?1:0; }, hint:"Build the three pairwise NANDs: NAND(A,B), NAND(B,C), NAND(A,C). NAND the first two together, feed that into both inputs of the next gate, then NAND the result with the third pairwise gate." },
+    { fnName:"PARITY of 3", inputs:["A","B","C"], desc:"Y is 1 when an odd number of inputs are 1. Two XORs chained — a real checksum bit.", par:8, budget:10, diff:"Boss",
+      fn:function(a,b,c){ return ((a+b+c)%2===1)?1:0; }, hint:"Parity is XOR(XOR(A, B), C). Each XOR costs 4 NANDs, so the full build takes 8." },
+    { fnName:"MUX", inputs:["A","B","C"], desc:"A is the selector: when A is 1, Y copies B; when A is 0, Y copies C. The switch inside every CPU — and sneakily cheap in NANDs.", par:4, budget:7, diff:"Hard",
+      fn:function(a,b,c){ return a?b:c; }, hint:"Invert A once. Then NAND(A, B) and NAND(Ā, C) — and NAND those two results together. De Morgan quietly turns that last gate into the OR of both paths." }
+  ];
+
+  /* ============ Dates & daily selection ============ */
+  var LAUNCH = Date.UTC(2026, 0, 1); // NANDle #1
+  function dayIndexFor(date){
+    var d = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+    return Math.floor((d - LAUNCH) / 86400000) + 1;
+  }
+  function hash(n){ var x = (n * 2654435761) % 4294967296; x ^= x >>> 13; x = (x * 2246822519) % 4294967296; x ^= x >>> 15; return x; }
+  function puzzleForDay(dayIdx){ return PUZZLES[hash(dayIdx) % PUZZLES.length]; }
+  function dateForOffset(offset){
+    var d = new Date(); d.setDate(d.getDate() + offset); return d;
+  }
+  var fmtDate = function(d){ return d.toLocaleDateString(undefined, { weekday:"long", month:"long", day:"numeric", year:"numeric" }); };
+  var fmtShort = function(d){ return d.toLocaleDateString(undefined, { weekday:"short", month:"short", day:"numeric" }); };
+
+  /* ============ State (this session) ============ */
+  var state = {
+    mode: "daily",          // daily | practice
+    offset: 0,              // day offset from today
+    dayIdx: dayIndexFor(new Date()),
+    puzzle: null,
+    gates: [],              // [{in1, in2}]
+    output: "",
+    vectorIdx: 0,
+    attempts: [],           // each: array of bool per row
+    solved: false,
+    startedAt: Date.now(),
+    elapsedBase: 0,
+    solvedDays: {},         // dayIdx -> true
+    dayCache: {}            // offset -> saved builder state
+  };
+
+  var $ = function(id){ return document.getElementById(id); };
+  var els = {
+    puzzleNo: $("puzzleNo"), puzzleTitle: $("puzzleTitle"), puzzleDate: $("puzzleDate"),
+    countdown: $("countdown"), daystrip: $("daystrip"),
+    statAttempts: $("statAttempts"), statStreak: $("statStreak"), statTime: $("statTime"), statSolved: $("statSolved"),
+    targetFn: $("targetFn"), targetDiff: $("targetDiff"), targetDesc: $("targetDesc"),
+    ttHead: $("ttHead"), ttBody: $("ttBody"),
+    attemptGrid: $("attemptGrid"), attemptEmpty: $("attemptEmpty"),
+    gateCount: $("gateCount"), parBadge: $("parBadge"), vectorRow: $("vectorRow"),
+    gates: $("gates"), addGateBtn: $("addGateBtn"), removeGateBtn: $("removeGateBtn"),
+    outputSel: $("outputSel"), yPreview: $("yPreview"),
+    feedback: $("feedback"), testBtn: $("testBtn"),
+    winPanel: $("winPanel"), winTitle: $("winTitle"), winText: $("winText"), winGrid: $("winGrid"),
+    toast: $("toast")
+  };
+
+  function rowsFor(puzzle){
+    var n = puzzle.inputs.length, rows = [], total = 1 << n;
+    for (var mask = 0; mask < total; mask++){
+      var ins = [];
+      for (var i = 0; i < n; i++){ ins.push((mask >> (n - 1 - i)) & 1); }
+      rows.push({ ins: ins, target: puzzle.fn.apply(null, ins) });
+    }
+    return rows;
+  }
+
+  function sourceOptions(gateIdx){
+    var opts = state.puzzle.inputs.slice();
+    opts.push("0","1");
+    for (var i = 0; i < gateIdx; i++){ opts.push("G" + (i + 1)); }
+    return opts;
+  }
+  function outputOptions(){
+    var opts = state.puzzle.inputs.slice();
+    opts.push("0","1");
+    for (var i = 0; i < state.gates.length; i++){ opts.push("G" + (i + 1)); }
+    return opts;
+  }
+  function evalSource(src, inputVals, gateVals){
+    if (src === "0") return 0;
+    if (src === "1") return 1;
+    var pi = state.puzzle.inputs.indexOf(src);
+    if (pi >= 0) return inputVals[pi];
+    if (src.charAt(0) === "G") return gateVals[parseInt(src.slice(1), 10) - 1];
+    return 0;
+  }
+  function evalCircuit(inputVals){
+    var gateVals = [];
+    for (var i = 0; i < state.gates.length; i++){
+      var a = evalSource(state.gates[i].in1, inputVals, gateVals);
+      var b = evalSource(state.gates[i].in2, inputVals, gateVals);
+      gateVals.push((a && b) ? 0 : 1);
+    }
+    return { gates: gateVals, y: evalSource(state.output, inputVals, gateVals) };
+  }
+
+  function defaultGates(puzzle){
+    var gates = [], n = puzzle.par;
+    for (var i = 0; i < n; i++){
+      if (i === 0){ gates.push({ in1: puzzle.inputs[0], in2: puzzle.inputs[1] || puzzle.inputs[0] }); }
+      else { gates.push({ in1: "G" + i, in2: puzzle.inputs[0] }); }
+    }
+    return gates;
+  }
+
+  /* ============ Loading puzzles ============ */
+  function saveCurrent(){
+    if (state.mode !== "daily" || !state.puzzle || !state.gates.length) return;
+    state.dayCache[state.offset] = {
+      gates: JSON.parse(JSON.stringify(state.gates)), output: state.output,
+      attempts: state.attempts, solved: state.solved, vectorIdx: state.vectorIdx,
+      elapsedBase: state.elapsedBase + (Date.now() - state.startedAt)
+    };
+  }
+  function loadDaily(offset){
+    saveCurrent();
+    state.mode = "daily"; state.offset = offset;
+    var date = dateForOffset(offset);
+    state.dayIdx = dayIndexFor(date);
+    state.puzzle = puzzleForDay(state.dayIdx);
+    var cached = state.dayCache[offset];
+    if (cached){
+      state.gates = cached.gates; state.output = cached.output;
+      state.attempts = cached.attempts; state.solved = cached.solved;
+      state.vectorIdx = cached.vectorIdx; state.elapsedBase = cached.elapsedBase;
+    } else {
+      state.gates = defaultGates(state.puzzle);
+      state.output = "G" + state.gates.length;
+      state.attempts = []; state.solved = false; state.vectorIdx = 0; state.elapsedBase = 0;
+    }
+    state.startedAt = Date.now();
+    els.feedback.className = "feedback"; els.feedback.innerHTML = "";
+    renderAll();
+  }
+  function loadPractice(){
+    saveCurrent();
+    state.mode = "practice"; state.offset = 0;
+    var idx;
+    do { idx = Math.floor(Math.random() * PUZZLES.length); } while (PUZZLES[idx] === state.puzzle && PUZZLES.length > 1);
+    state.puzzle = PUZZLES[idx];
+    state.gates = defaultGates(state.puzzle);
+    state.output = "G" + state.gates.length;
+    state.attempts = []; state.solved = false; state.vectorIdx = 0; state.elapsedBase = 0;
+    state.startedAt = Date.now();
+    els.feedback.className = "feedback"; els.feedback.innerHTML = "";
+    renderAll();
+  }
+
+  /* ============ Rendering ============ */
+  function renderHeader(){
+    if (state.mode === "practice"){
+      els.puzzleNo.textContent = "Practice Round";
+      els.puzzleTitle.textContent = "Random Circuit";
+      els.puzzleDate.textContent = "Sharpen up here — today's puzzle keeps its own streak.";
+    } else {
+      var date = dateForOffset(state.offset);
+      els.puzzleNo.textContent = "NANDle #" + state.dayIdx;
+      els.puzzleTitle.textContent = state.offset === 0 ? "Today's Circuit" : (state.offset === -1 ? "Yesterday's Circuit" : "Catch-up Circuit");
+      els.puzzleDate.textContent = fmtDate(date);
+    }
+  }
+  function renderDaystrip(){
+    els.daystrip.innerHTML = "";
+    for (var off = -6; off <= 0; off++){
+      (function(off){
+        var d = dateForOffset(off), idx = dayIndexFor(d);
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "daychip" + (state.mode === "daily" && state.offset === off ? " active" : "") + (state.solvedDays[idx] ? " solved" : "");
+        b.setAttribute("role","tab");
+        var dot = document.createElement("span"); dot.className = "dot";
+        b.appendChild(dot);
+        b.appendChild(document.createTextNode(off === 0 ? "Today · " + fmtShort(d) : fmtShort(d)));
+        b.addEventListener("click", function(){ loadDaily(off); });
+        els.daystrip.appendChild(b);
+      })(off);
+    }
+    var active = els.daystrip.querySelector(".daychip.active");
+    if (active){ els.daystrip.scrollLeft = Math.max(0, active.offsetLeft - 8); }
+  }
+  function renderTarget(){
+    var p = state.puzzle;
+    els.targetFn.textContent = p.fnName;
+    els.targetDiff.textContent = p.diff + " · Par " + p.par;
+    els.targetDesc.textContent = p.desc;
+    els.parBadge.textContent = "Par " + p.par + " NAND" + (p.par > 1 ? "s" : "");
+    els.gateCount.innerHTML = "Using <b>" + state.gates.length + "</b> of " + p.budget + " allowed gates";
+    var rows = rowsFor(p);
+    var head = "";
+    p.inputs.forEach(function(name){ head += "<th>" + name + "</th>"; });
+    head += "<th class='ycol'>Y target</th><th>Y yours</th>";
+    els.ttHead.innerHTML = head;
+    var last = state.attempts.length ? state.attempts[state.attempts.length - 1] : null;
+    var html = "";
+    rows.forEach(function(r, i){
+      var res = last ? last.results[i] : null;
+      html += "<tr" + (i === state.vectorIdx ? " class='rowflash'" : "") + ">";
+      r.ins.forEach(function(v){ html += "<td>" + v + "</td>"; });
+      html += "<td class='ycol'>" + r.target + "</td>";
+      if (res === null || res === undefined){ html += "<td class='result'>–</td>"; }
+      else { html += "<td class='result " + (res.pass ? "pass" : "fail") + "'>" + res.y + "</td>"; }
+      html += "</tr>";
+    });
+    els.ttBody.innerHTML = html;
+  }
+  function renderAttempts(){
+    els.attemptGrid.innerHTML = "";
+    els.attemptEmpty.style.display = state.attempts.length ? "none" : "block";
+    state.attempts.forEach(function(att, ai){
+      var row = document.createElement("div"); row.className = "attempt-row";
+      var n = document.createElement("span"); n.className = "n"; n.textContent = (ai + 1);
+      row.appendChild(n);
+      att.results.forEach(function(r){
+        var s = document.createElement("span");
+        s.className = "sq " + (r.pass ? "pass" : "fail");
+        s.textContent = r.y;
+        s.title = r.pass ? "Matched" : "Target was " + r.target;
+        row.appendChild(s);
+      });
+      var meta = document.createElement("span");
+      meta.style.cssText = "font-size:12px;color:var(--faint);font-family:'IBM Plex Mono',monospace";
+      meta.textContent = att.gatesUsed + " gates";
+      row.appendChild(meta);
+      els.attemptGrid.appendChild(row);
+    });
+  }
+  function renderVectorRow(){
+    var rows = rowsFor(state.puzzle);
+    var nodes = els.vectorRow.querySelectorAll(".vbtn");
+    nodes.forEach(function(n){ n.remove(); });
+    rows.forEach(function(r, i){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "vbtn" + (i === state.vectorIdx ? " active" : "");
+      b.textContent = r.ins.join("");
+      b.setAttribute("aria-label", "Preview inputs " + r.ins.join(", "));
+      b.addEventListener("click", function(){ state.vectorIdx = i; renderAll(); });
+      els.vectorRow.appendChild(b);
+    });
+  }
+  function buildSelect(value, options, onChange, label){
+    var sel = document.createElement("select");
+    sel.className = "src"; sel.setAttribute("aria-label", label);
+    options.forEach(function(o){
+      var op = document.createElement("option");
+      op.value = o; op.textContent = o === "0" || o === "1" ? "const " + o : o;
+      sel.appendChild(op);
+    });
+    if (options.indexOf(value) < 0) value = options[options.length - 1];
+    sel.value = value;
+    sel.addEventListener("change", function(){ onChange(sel.value); });
+    return sel;
+  }
+  function renderBuilder(){
+    var rows = rowsFor(state.puzzle);
+    var preview = evalCircuit(rows[state.vectorIdx].ins);
+    els.gates.innerHTML = "";
+    state.gates.forEach(function(g, gi){
+      var div = document.createElement("div"); div.className = "gate";
+      var lab = document.createElement("div"); lab.className = "glabel";
+      lab.innerHTML = "<span class='gname'>G" + (gi + 1) + "</span><svg class='gsym' width='26' height='16' viewBox='0 0 26 16' aria-hidden='true'><path d='M4 1 H11 a7 7 0 0 1 0 14 H4 Z' fill='none' stroke='var(--gold)' stroke-width='2'/><circle cx='20.5' cy='8' r='2.4' fill='none' stroke='var(--gold)' stroke-width='2'/></svg>";
+      div.appendChild(lab);
+      [["Input 1","in1"],["Input 2","in2"]].forEach(function(pair){
+        var wrap = document.createElement("label");
+        var span = document.createElement("span"); span.textContent = pair[0];
+        wrap.appendChild(span);
+        var sel = buildSelect(g[pair[1]], sourceOptions(gi), function(v){
+          state.gates[gi][pair[1]] = v; clearFeedback(); renderAll();
+        }, "Gate " + (gi + 1) + " " + pair[0]);
+        wrap.appendChild(sel);
+        div.appendChild(wrap);
+      });
+      var out = document.createElement("div");
+      out.className = "outval" + (preview.gates[gi] ? " on" : "");
+      out.textContent = preview.gates[gi];
+      out.title = "G" + (gi + 1) + " outputs " + preview.gates[gi] + " for the preview inputs";
+      div.appendChild(out);
+      els.gates.appendChild(div);
+    });
+    // Output selector
+    var opts = outputOptions();
+    if (opts.indexOf(state.output) < 0) state.output = opts[opts.length - 1];
+    var fresh = buildSelect(state.output, opts, function(v){ state.output = v; clearFeedback(); renderAll(); }, "Output Y source");
+    fresh.id = "outputSel"; fresh.className = "src";
+    els.outputSel.replaceWith(fresh); els.outputSel = fresh;
+    els.yPreview.innerHTML = "for preview inputs, Y = <b>" + preview.y + "</b>";
+    els.addGateBtn.disabled = state.gates.length >= state.puzzle.budget || state.solved;
+    els.removeGateBtn.disabled = state.gates.length <= 1 || state.solved;
+    document.querySelectorAll("#gates select, #outputSel").forEach(function(s){ s.disabled = state.solved; });
+  }
+  function renderStats(){
+    els.statAttempts.innerHTML = state.attempts.length + "<span class='unit'> / 6</span>";
+    var streak = 0, idx = dayIndexFor(new Date());
+    while (state.solvedDays[idx]){ streak++; idx--; }
+    els.statStreak.textContent = streak;
+    var solvedCount = 0;
+    for (var off = -6; off <= 0; off++){ if (state.solvedDays[dayIndexFor(dateForOffset(off))]) solvedCount++; }
+    els.statSolved.innerHTML = solvedCount + "<span class='unit'> / 7</span>";
+  }
+  function renderWin(){
+    if (!state.solved){ els.winPanel.className = "win"; return; }
+    els.winPanel.className = "win show";
+    var used = state.gates.length, par = state.puzzle.par;
+    els.winTitle.textContent = used <= par ? "Perfect build — solved at par ⚡" : "Circuit solved ⚡";
+    els.winText.textContent = (state.mode === "practice" ? "Practice round cleared: " : "NANDle #" + state.dayIdx + " cleared: ") +
+      state.puzzle.fnName + " built from " + used + " NAND gate" + (used > 1 ? "s" : "") +
+      " in " + state.attempts.length + " test" + (state.attempts.length > 1 ? "s" : "") + "." +
+      (used <= par ? " That's the known minimum — no gate wasted." : " Par is " + par + " — replay it later and try to shave a gate.");
+    els.winGrid.textContent = gridText();
+    els.testBtn.disabled = true;
+    $("nextDayBtn").style.display = (state.mode === "daily" && state.offset > -6) ? "" : "none";
+  }
+  function renderAll(){
+    renderHeader(); renderDaystrip(); renderTarget(); renderAttempts();
+    renderVectorRow(); renderBuilder(); renderStats(); renderWin();
+    if (!state.solved) els.testBtn.disabled = false;
+  }
+
+  /* ============ Feedback & toast ============ */
+  var toastTimer = null;
+  function toast(msg){
+    els.toast.textContent = msg; els.toast.className = "toast show";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ els.toast.className = "toast"; }, 2600);
+  }
+  function showFeedback(kind, html){
+    els.feedback.className = "feedback show " + kind;
+    els.feedback.innerHTML = html;
+  }
+  function clearFeedback(){
+    if (state.solved) return;
+    els.feedback.className = "feedback"; els.feedback.innerHTML = "";
+  }
+
+  /* ============ Share grid ============ */
+  function gridText(){
+    return state.attempts.map(function(att){
+      return att.results.map(function(r){ return r.pass ? "🟩" : "🟥"; }).join("");
+    }).join("\n");
+  }
+  function shareText(){
+    var head = state.mode === "practice"
+      ? "NANDle Practice — " + state.puzzle.fnName
+      : "NANDle #" + state.dayIdx + " " + Math.min(state.attempts.length, 6) + "/6";
+    return head + "\n" + gridText() + "\n" +
+      state.puzzle.fnName + " from " + state.gates.length + " NANDs (par " + state.puzzle.par + ") ⚡\n" +
+      "One NAND puzzle a day. Can you beat par?";
+  }
+
+  /* ============ Actions ============ */
+  els.testBtn.addEventListener("click", function(){
+    if (state.solved) return;
+    var rows = rowsFor(state.puzzle);
+    var results = rows.map(function(r){
+      var y = evalCircuit(r.ins).y;
+      return { y: y, target: r.target, pass: y === r.target };
+    });
+    state.attempts.push({ results: results, gatesUsed: state.gates.length });
+    var passed = results.filter(function(r){ return r.pass; }).length;
+    if (passed === results.length){
+      state.solved = true;
+      if (state.mode === "daily"){ state.solvedDays[state.dayIdx] = true; }
+      showFeedback("good", "<strong>Solved.</strong> Every row matches — that's a working " + state.puzzle.fnName + " built purely from NAND gates.");
+    } else if (state.attempts.length === 6){
+      showFeedback("neutral", "<strong>" + passed + " of " + results.length + " rows match.</strong> That's test 6 — your clean grid is set, but keep going: solving from here still counts, and the streak is still yours to take.");
+    } else {
+      showFeedback("bad", "<strong>" + passed + " of " + results.length + " rows match.</strong> The red rows in the table show where your Y disagrees. Trace those input combos with the preview buttons and adjust one wire at a time.");
+    }
+    renderAll();
+    if (state.solved){ els.winPanel.scrollIntoView({ behavior:"smooth", block:"nearest" }); }
+  });
+
+  $("hintBtn").addEventListener("click", function(){
+    showFeedback("neutral", "<strong>Hint:</strong> " + state.puzzle.hint);
+  });
+  $("practiceBtn").addEventListener("click", function(){
+    if (state.mode === "practice"){ loadPractice(); }
+    else { loadPractice(); toast("Practice round — today's puzzle is saved as you left it."); }
+  });
+  els.addGateBtn.addEventListener("click", function(){
+    if (state.gates.length >= state.puzzle.budget) return;
+    state.gates.push({ in1: "G" + state.gates.length, in2: state.puzzle.inputs[0] });
+    state.output = "G" + state.gates.length;
+    clearFeedback(); renderAll();
+  });
+  els.removeGateBtn.addEventListener("click", function(){
+    if (state.gates.length <= 1) return;
+    var removed = "G" + state.gates.length;
+    state.gates.pop();
+    state.gates.forEach(function(g){
+      if (g.in1 === removed) g.in1 = state.puzzle.inputs[0];
+      if (g.in2 === removed) g.in2 = state.puzzle.inputs[0];
+    });
+    if (state.output === removed) state.output = "G" + state.gates.length;
+    clearFeedback(); renderAll();
+  });
+  $("resetBtn").addEventListener("click", function(){
+    state.gates = defaultGates(state.puzzle);
+    state.output = "G" + state.gates.length;
+    clearFeedback(); renderAll(); toast("Wiring reset to a fresh board.");
+  });
+  $("shareBtn").addEventListener("click", function(){
+    var text = shareText();
+    function done(){ toast("Result copied — paste it into your X post."); }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+    } else { fallback(); }
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.cssText = "position:fixed;opacity:0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); }
+      catch(e){ toast("Copy didn't work here — your grid is shown above to screenshot."); }
+      document.body.removeChild(ta);
+    }
+  });
+  $("nextDayBtn").addEventListener("click", function(){ loadDaily(state.offset - 1); window.scrollTo({ top:0, behavior:"smooth" }); });
+
+  /* ============ Clocks ============ */
+  function tick(){
+    var now = new Date();
+    var mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
+    var s = Math.max(0, Math.floor((mid - now) / 1000));
+    var hh = String(Math.floor(s / 3600)).padStart(2, "0"),
+        mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0"),
+        ss = String(s % 60).padStart(2, "0");
+    els.countdown.textContent = hh + ":" + mm + ":" + ss;
+    if (s === 0 && state.mode === "daily" && state.offset === 0){ loadDaily(0); }
+    var el = state.elapsedBase + (Date.now() - state.startedAt);
+    var es = Math.floor(el / 1000);
+    els.statTime.textContent = Math.floor(es / 60) + ":" + String(es % 60).padStart(2, "0");
+  }
+  setInterval(tick, 1000);
+
+  loadDaily(0);
+  tick();
+})();
+</script>
+</body>
+</html>
